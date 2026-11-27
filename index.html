@@ -95,7 +95,7 @@
         // Вход через GitHub
         btnGithub.addEventListener('click', () => {
             const provider = new firebase.auth.GithubAuthProvider();
-            auth.signInWithPopup(provider)
+            auth.signInWithRedirect(provider)
                 .then((result) => {
                     console.log("Успешный вход GitHub:", result.user);
                 })
