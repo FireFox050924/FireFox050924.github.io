@@ -1,1 +1,121 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Auth Demo</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin-top: 50px; }
+        button { padding: 10px 20px; margin: 10px; cursor: pointer; font-size: 16px; }
+        #userInfo { margin-top: 20px; font-weight: bold; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>Вход через соцсети</h1>
+
+    <!-- Блок с кнопками входа -->
+    <div id="loginButtons">
+        <button id="btnGoogle">Войти через Google</button>
+        <button id="btnGithub">Войти через GitHub</button>
+    </div>
+
+    <!-- Блок информации о пользователе (скрыт по умолчанию) -->
+    <div id="userInfo" class="hidden">
+        <p>Привет, <span id="userName"></span>!</p>
+        <button id="btnLogout">Выйти</button>
+    </div>
+
+    <!-- Подключаем Firebase через CDN (версия 9+ modular, но используем compat для простоты в одном файле) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+
+    <script>
+        // --- 1. КОНФИГУРАЦИЯ FIREBASE ---
+        // Вставь сюда свои данные из консоли Firebase!
+        const firebaseConfig = {
+            apiKey: "AIzaSyACPyvh9UakZW1oHdTIAND6FC7Tjm22lcg",
+            authDomain: "projectff-a2016.firebaseapp.com",
+            projectId: "projectff-a2016",
+            storageBucket: "projectff-a2016.firebasestorage.app",
+            messagingSenderId: "35553799890",
+            appId: "1:35553799890:web:6839968113062bec88870b",
+        };
+
+        // Инициализация
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        // --- 2. ЛОГИКА ИНТЕРФЕЙСА ---
+        const loginButtonsDiv = document.getElementById('loginButtons');
+        const userInfoDiv = document.getElementById('userInfo');
+        const userNameSpan = document.getElementById('userName');
+        
+        const btnGoogle = document.getElementById('btnGoogle');
+        const btnGithub = document.getElementById('btnGithub');
+        const btnLogout = document.getElementById('btnLogout');
+
+        // Функция обновления UI
+        function updateUI(user) {
+            if (user) {
+                // Пользователь вошел
+                loginButtonsDiv.classList.add('hidden');
+                userInfoDiv.classList.remove('hidden');
+                userNameSpan.textContent = user.displayName || user.email;
+            } else {
+                // Пользователь вышел
+                loginButtonsDiv.classList.remove('hidden');
+                userInfoDiv.classList.add('hidden');
+                userNameSpan.textContent = '';
+            }
+        }
+
+        // Слушатель состояния авторизации (срабатывает при загрузке страницы и при изменении статуса)
+        auth.onAuthStateChanged((user) => {
+            updateUI(user);
+        });
+
+        // --- 3. ОБРАБОТЧИКИ СОБЫТИЙ ---
+
+        // Вход через Google
+        btnGoogle.addEventListener('click', () => {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .then((result) => {
+                    console.log("Успешный вход Google:", result.user);
+                })
+                .catch((error) => {
+                    console.error("Ошибка Google:", error);
+                    alert("Ошибка входа: " + error.message);
+                });
+        });
+
+        // Вход через GitHub
+        btnGithub.addEventListener('click', () => {
+            const provider = new firebase.auth.GithubAuthProvider();
+            auth.signInWithPopup(provider)
+                .then((result) => {
+                    console.log("Успешный вход GitHub:", result.user);
+                })
+                .catch((error) => {
+                    console.error("Ошибка GitHub:", error);
+                    alert("Ошибка входа: " + error.message);
+                });
+        });
+
+        // Выход
+        btnLogout.addEventListener('click', () => {
+            auth.signOut()
+                .then(() => {
+                    console.log("Пользователь вышел");
+                })
+                .catch((error) => {
+                    console.error("Ошибка выхода:", error);
+                });
+        });
+
+    </script>
+</body>
+</html>
