@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase App</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        input, textarea { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; }
+        .hidden { display: none; }
+        #itemsList { margin-top: 20px; }
+        .item { border: 1px solid #ccc; padding: 10px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <h1>Supabase App</h1>
+
+    <!-- Форма входа -->
+    <div id="loginForm">
+        <h2>Вход</h2>
+        <button id="btnGoogle">Войти через Google</button>
+        <button id="btnGithub">Войти через GitHub</button>
+        
+        <h3>Или через Email</h3>
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Пароль">
+        <button id="btnEmailLogin">Войти</button>
+        <button id="btnEmailSignup">Регистрация</button>
+    </div>
+
+    <!-- Информация о пользователе -->
+    <div id="userInfo" class="hidden">
+        <h2>Привет, <span id="userName"></span>!</h2>
+        <button id="btnLogout">Выйти</button>
+        
+        <!-- Форма добавления данных -->
+        <h3>Добавить запись</h3>
+        <input type="text" id="itemTitle" placeholder="Название">
+        <textarea id="itemDescription" placeholder="Описание"></textarea>
+        <button id="btnAddItem">Добавить</button>
+        
+        <!-- Список данных -->
+        <h3>Список записей</h3>
+        <div id="itemsList"></div>
+    </div>
+
+    <!-- Подключаем Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        // --- 1. КОНФИГУРАЦИЯ SUPABASE ---
+        const SUPABASE_URL = 'https://skwdruhzejbxewhqrtug.supabase.co/rest/v1/';
+        const SUPABASE_KEY = 'sb_publishable_nfonE5YCMsNcCHshg574Vw_o8hTi1VP';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // --- 2. ЭЛЕМЕНТЫ DOM ---
+        const loginForm = document.getElementById('loginForm');
+        const userInfo = document.getElementById('userInfo');
+        const userName = document.getElementById('userName');
+        const itemsList = document.getElementById('itemsList');
+
+        // --- 3. ОБНОВЛЕНИЕ UI ---
+        function updateUI(user) {
+            if (user) {
+                loginForm.classList.add('hidden');
+                userInfo.classList.remove('hidden');
+                userName.textContent = user.email || user.user_metadata?.full_name || 'Пользователь';
+                loadItems(); // Загружаем данные из БД
+            } else {
+                loginForm.classList.remove('hidden');
+                userInfo.classList.add('hidden');
+                itemsList.innerHTML = '';
+            }
+        }
+
+        // --- 4. ПРОВЕРКА АВТОРИЗАЦИИ ПРИ ЗАГРУЗКЕ ---
+        supabase.auth.getSession().then(({ data: { session } }) => {
+            updateUI(session?.user || null);
+        });
+
+        supabase.auth.onAuthStateChange((event, session) => {
+            updateUI(session?.user || null);
+        });
+
+        // --- 5. АВТОРИЗАЦИЯ ---
+
+        // Google
+        document.getElementById('btnGoogle').addEventListener('click', async () => {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: 'google',
+                options: { redirectTo: window.location.origin }
+            });
+            if (error) alert('Ошибка: ' + error.message);
+        });
+
+        // GitHub
+        document.getElementById('btnGithub').addEventListener('click', async () => {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: 'github',
+                options: { redirectTo: window.location.origin }
+            });
+            if (error) alert('Ошибка: ' + error.message);
+        });
+
+        // Email вход
+        document.getElementById('btnEmailLogin').addEventListener('click', async () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) alert('Ошибка: ' + error.message);
+        });
+
+        // Email регистрация
+        document.getElementById('btnEmailSignup').addEventListener('click', async () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signUp({ email, password });
+            if (error) alert('Ошибка: ' + error.message);
+            else alert('Проверьте почту для подтверждения!');
+        });
+
+        // Выход
+        document.getElementById('btnLogout').addEventListener('click', async () => {
+            await supabase.auth.signOut();
+        });
+
+        // --- 6. РАБОТА С БАЗОЙ ДАННЫХ ---
+
+        // Загрузка данных
+        async function loadItems() {
+            const { data, error } = await supabase
+                .from('items')
+                .select('*')
+                .order('created_at', { ascending: false });
+            
+            if (error) {
+                console.error('Ошибка загрузки:', error);
+                return;
+            }
+            
+            itemsList.innerHTML = '';
+            data.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'item';
+                div.innerHTML = `<strong>${item.title}</strong><br>${item.description}`;
+                itemsList.appendChild(div);
+            });
+        }
+
+        // Добавление данных
+        document.getElementById('btnAddItem').addEventListener('click', async () => {
+            const title = document.getElementById('itemTitle').value;
+            const description = document.getElementById('itemDescription').value;
+            
+            if (!title || !description) {
+                alert('Заполните все поля!');
+                return;
+            }
+
+            const { error } = await supabase
+                .from('items')
+                .insert([{ title, description }]);
+            
+            if (error) {
+                alert('Ошибка: ' + error.message);
+            } else {
+                document.getElementById('itemTitle').value = '';
+                document.getElementById('itemDescription').value = '';
+                loadItems(); // Перезагружаем список
+            }
+        });
+    </script>
+</body>
+</html>
